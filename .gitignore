@@ -1,0 +1,21 @@
+# editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# node
+node_modules/
+
+# build output
+*.zip
+extension/schemas/gschemas.compiled
+
+# never commit recorded data here; it belongs in the data repository
+data/
+*.jsonl
