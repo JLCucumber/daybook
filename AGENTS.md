@@ -18,7 +18,9 @@ day/week/month views and short written summaries.
 
 ## Current stage
 
-Stage 1 (v0.1): top-bar tool on one machine. Nothing is implemented yet.
+Stage 1 (v0.1): top-bar tool on one machine. A first alpha exists (today's
+total, current project, per-project list). Not yet done: rest reminder,
+start-on-login check, and confirmation on the user's machine.
 
 ## Hard rules
 
@@ -32,9 +34,12 @@ Stage 1 (v0.1): top-bar tool on one machine. Nothing is implemented yet.
 - Development: Ubuntu 24.04.3, GNOME Shell 46.0, X11.
 - Other machines: Ubuntu 26.04, Wayland. The Shell extension must work on both.
 
-A GNOME Shell extension cannot be tested headlessly. After changing
-`extension/`, say exactly how the user should reload and check it, and do not
-claim it works until they confirm.
+A GNOME Shell extension cannot be tested headlessly. `npm test` runs the pure
+logic in `extension/lib/` and a simulation of `extension.js` against stand-ins
+for the GNOME APIs (`tests/sim/`); keep `project.js` and `spans.js` free of
+GNOME imports so this stays possible. The simulation says nothing about the
+real APIs. After changing `extension/`, say exactly how the user should reload
+and check it, and do not claim it works until they confirm.
 
 ## Working conventions
 

@@ -1,0 +1,8 @@
+{
+  "uuid": "daybook@jlcucumber",
+  "name": "daybook",
+  "description": "Records active time per git project and shows today's total in the top bar.",
+  "shell-version": ["46"],
+  "url": "https://github.com/JLCucumber/daybook",
+  "version-name": "0.1.0-alpha.2"
+}

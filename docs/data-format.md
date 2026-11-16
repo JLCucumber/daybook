@@ -14,7 +14,8 @@ Any change needs a new decision record and a bumped `v`.
 │           └── 2026-11.jsonl    one file per month, append-only
 ├── raw/                         local only, never synced
 │   └── 2026-11.jsonl            app and window title per focus change
-└── state.json                   local only: the span currently open
+├── device-id                    local only: which folder in devices/ is this machine
+└── state.json                   local only: the spans currently open
 ```
 
 `devices/` is what stage 2 syncs. Each device writes only inside its own
@@ -63,6 +64,6 @@ Storing them would create a second source of truth.
 
 ## Raw log
 
-`raw/` keeps app id and window title per focus change, with start and end
-times. It exists so attribution rules can be improved and re-applied to past
+`raw/` keeps app class and window title per focus change, one JSON object per
+line: `{"v":1,"start":"…","end":"…","app":"Code","title":"…"}`. It exists so attribution rules can be improved and re-applied to past
 data. It stays on the machine.

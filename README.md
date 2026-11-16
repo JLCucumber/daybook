@@ -4,7 +4,7 @@ A small personal assistant that records how long you work and which projects
 the time goes to, and reminds you to rest. It lives in the GNOME top bar and
 stays out of the way.
 
-Status: **stage 1 in progress** (nothing installable yet). See
+Status: **stage 1 in progress** (first alpha of the top-bar tool). See
 [docs/roadmap.md](docs/roadmap.md).
 
 ## Principles
@@ -28,8 +28,22 @@ More in [docs/principles.md](docs/principles.md).
 
 ## Install and uninstall
 
-Not available yet. Stage 1 ships `scripts/install.sh` and `scripts/uninstall.sh`;
-uninstalling removes the tool and leaves your recorded data in place.
+```
+bash scripts/install.sh      # then restart the Shell and enable, as it prints
+bash scripts/uninstall.sh    # removes the tool, keeps your recorded data
+```
+
+Recorded data lives in `~/.local/share/daybook`. To see what the extension
+logs: `journalctl -f -o cat /usr/bin/gnome-shell | grep daybook`.
+
+## Tests
+
+```
+npm test
+```
+
+This runs the pure logic and a simulation of the extension against stand-ins
+for the GNOME APIs. It does not replace checking on a real session.
 
 ## Supported systems
 
