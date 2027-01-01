@@ -10,5 +10,5 @@ gnome-extensions disable "$UUID" 2>/dev/null || true
 rm -rf "$DEST"
 
 echo "Removed $DEST"
-echo "Your recorded data was kept in $DATA"
-echo "To delete it as well, remove that folder yourself."
+echo "Your records were kept: the daybook/ folder in your Obsidian vault, and $DATA"
+echo "To delete them as well, remove those folders yourself."

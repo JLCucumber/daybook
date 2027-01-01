@@ -1,69 +1,50 @@
-# Data format · version 1
+# Data format · version 2
 
-This is the part of the project that is fixed earliest and changed least.
-Any change needs a new decision record and a bumped `v`.
+Version 1 (automatic spans per git project) is retired; its files remain in
+`~/.local/share/daybook/devices/` and `raw/` and are not read any more.
 
 ## Where records live
 
 ```
+<vault>/daybook/
+├── 2026-11-18.md               the day note, generated from the records
+└── _data/
+    ├── tags.json               the activity tags, in menu order
+    └── <device-id>/
+        ├── device.json         {"id", "name"}: which machine this is
+        └── 2026-11.jsonl       this device's records, append-only, one month per file
 ~/.local/share/daybook/
-├── devices/
-│   └── <device-id>/
-│       ├── device.json          this device's id and name
-│       └── spans/
-│           └── 2026-11.jsonl    one file per month, append-only
-├── raw/                         local only, never synced
-│   └── 2026-11.jsonl            app and window title per focus change
-├── device-id                    local only: which folder in devices/ is this machine
-└── state.json                   local only: the spans currently open
+├── device-id                   this machine's id
+└── timer.json                  the running timer (local only)
 ```
 
-`devices/` is what stage 2 syncs. Each device writes only inside its own
-folder, so merging two devices is a union of files and never conflicts.
+Without a vault, `<vault>/daybook` becomes `~/.local/share/daybook/notes`.
 
-## Span
+Each device writes only inside its own folder, so syncing two machines never
+conflicts. A record belongs to the local calendar day it starts on; a segment
+that runs past midnight is split into one record per day.
 
-A span is one continuous stretch of active time attributed to one project.
-One JSON object per line:
+## Segment
 
 ```json
-{"v":1,"start":"2026-11-14T09:06:12Z","end":"2026-11-14T09:48:03Z","tz":"Europe/London","project":"github.com/owner/daybook","device":"a1b2c3d4"}
+{"v":2,"type":"segment","day":"2026-11-18","start":"2026-11-18T09:00:00Z","end":"2026-11-18T10:15:00Z","kind":"work","activity":"写代码","device":"a1b2c3d4"}
 ```
 
-| Field | Meaning |
-|---|---|
-| `v` | Format version, `1`. |
-| `start`, `end` | UTC, ISO 8601, to the second. |
-| `tz` | IANA time zone of the device when the span was recorded. Day boundaries are computed in this zone. |
-| `project` | Project identity (below), or `null` for unassigned time. |
-| `device` | The device id from `device.json`. |
+`kind` is `work` or `rest`. `activity` is the tag for work, `null` for rest.
+Times are UTC; `day` is local. Segments under 30 seconds are not written.
 
-## Project identity
+## Mood
 
-- A repository with a remote: the normalised remote address, `host/owner/name`, lower case, without scheme, user or `.git`. `git@github.com:Owner/Daybook.git` becomes `github.com/owner/daybook`.
-- A repository without a remote: `local:<device-id>:<folder-name>`. It becomes a shared project once a remote is added.
-- No repository: `null`.
+```json
+{"v":2,"type":"mood","day":"2026-11-18","at":"2026-11-18T20:31:00Z","valence":6,"words":["专注"],"factors":["睡眠"],"device":"a1b2c3d4"}
+```
 
-The folder path is never part of the identity, because it differs between
-machines.
+`valence` is 1 (非常不愉快) to 7 (非常愉快). Recording again adds a new line;
+the latest one for a day wins.
 
-## When a span closes
+## The day note
 
-- Focus moves to a window belonging to a different project.
-- The user is idle (no input) for longer than the idle threshold. The span ends at the last input.
-- The screen locks, the session ends or the machine suspends.
-
-A span is appended when it closes. While it is open it is kept in
-`state.json` and refreshed every minute, so after a crash the open span is
-closed at its last refresh and nothing longer than a minute is lost.
-
-## What is not stored
-
-Totals, per-day figures and reminders are computed from spans when needed.
-Storing them would create a second source of truth.
-
-## Raw log
-
-`raw/` keeps app class and window title per focus change, one JSON object per
-line: `{"v":1,"start":"…","end":"…","app":"Code","title":"…"}`. It exists so attribution rules can be improved and re-applied to past
-data. It stays on the machine.
+Generated from all devices' records for the day; rewritten whenever a record
+of that day is added. YAML front matter (`date`, `work_minutes`,
+`rest_minutes`, `mood`, `mood_label`, `mood_words`, `mood_factors`, `tags`)
+lets Obsidian queries use it. Hand edits are overwritten.

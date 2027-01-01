@@ -21,7 +21,6 @@ rm -rf "$DEST"
 mkdir -p "$DEST"
 cp -r "$SRC"/. "$DEST"/
 rm -f "$DEST/.gitkeep"
-chmod +x "$DEST/tools/scan-repos.sh"
 
 echo "Installed to $DEST"
 echo
@@ -33,4 +32,4 @@ else
 fi
 echo "  2. Run: gnome-extensions enable $UUID"
 echo
-echo "Recorded data lives in ${XDG_DATA_HOME:-$HOME/.local/share}/daybook"
+echo "Records and day notes go into the daybook/ folder of your Obsidian vault."

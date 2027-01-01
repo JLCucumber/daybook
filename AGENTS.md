@@ -4,10 +4,10 @@ Read this first. It applies to any coding agent working in this repository.
 
 ## What this is
 
-daybook is a personal project-time assistant for one user. It records active
-time on the laptop, attributes it to git projects, shows it in the GNOME top
-bar and gives gentle rest reminders. Later stages add cross-device sync, simple
-day/week/month views and short written summaries.
+daybook is a manual work / rest timer for one user, in the GNOME top bar. The
+user picks an activity tag to start; nothing watches windows or input. Once a
+day it records a mood (Apple State of Mind style). Records and a daily note
+are written into the user's Obsidian vault, which is how devices sync.
 
 ## Before changing anything, read
 
@@ -18,14 +18,15 @@ day/week/month views and short written summaries.
 
 ## Current stage
 
-Stage 1 (v0.1): top-bar tool on one machine. A first alpha exists (today's
-total, current project, per-project list). Not yet done: rest reminder,
-start-on-login check, and confirmation on the user's machine.
+v0.2 alpha: manual timer, dots in the top bar, mood card, notes in the vault.
+The design is on the canvas (page "v2 手动版"). Not yet confirmed on the
+user's machine.
 
 ## Hard rules
 
-- **Do not write to the user's Obsidian vault**, and do not read it unless the user asks in that session.
-- **Recorded data stays on the machine.** Nothing is sent to any service. Sync (stage 2) goes only to the user's own private git repository, and window titles are never synced.
+- **No automatic monitoring.** Do not read window titles, focused apps or input activity. The only automatic behaviour allowed is stopping a timer left running across a long sleep.
+- **In the Obsidian vault, write only inside `daybook/`.** Never read or change the user's other notes.
+- **Nothing is sent to any service.**
 - **Low information density.** The user does not want statistics to process. Prefer one number or one sentence over a chart, and one simple chart over a detailed one.
 - **Uninstall must be clean.** Anything the installer adds, the uninstaller removes. Recorded data is kept.
 
@@ -35,18 +36,22 @@ start-on-login check, and confirmation on the user's machine.
 - Other machines: Ubuntu 26.04, Wayland. The Shell extension must work on both.
 
 A GNOME Shell extension cannot be tested headlessly. `npm test` runs the pure
-logic in `extension/lib/` and a simulation of `extension.js` against stand-ins
-for the GNOME APIs (`tests/sim/`); keep `project.js` and `spans.js` free of
-GNOME imports so this stays possible. The simulation says nothing about the
+logic in `extension/lib/` and drives `extension.js` against stand-ins for the
+GNOME APIs (`tests/sim/`); keep `session.js`, `records.js`, `dots.js` and
+`draw.js` free of GNOME imports so this stays possible. The simulation says nothing about the
 real APIs. After changing `extension/`, say exactly how the user should reload
 and check it, and do not claim it works until they confirm.
 
 ## Working conventions
 
 - `main` is always the usable version, the one running on the user's machines.
-- One short branch per feature, named `stage-N/topic`. Merge when it works on the laptop.
-- Tag the end of each stage: `v0.1` to `v0.5`.
+- One short branch per feature. Merge when it works on the laptop.
+- Tag each usable version: `v0.2`, `v0.3`, ...
 - Tasks live in GitHub issues, one milestone per stage.
 - Commit messages: short imperative subject, e.g. `Add idle detection to recorder`.
 - Record any decision that would be costly to reverse as a new file in `docs/decisions/`.
 - Update `CHANGELOG.md` with anything the user would notice.
+
+## Language
+
+User-facing text (menu, mood card, notes) is Chinese. Code, comments and docs are English.

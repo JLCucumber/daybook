@@ -1,35 +1,32 @@
 # Principles
 
-These four set the tone for every stage. The Chinese wording is the original
-the project was agreed on.
+Revised on 2026-11-17 after a day of use: the automatic, project-tracking
+version was more than wanted. The Chinese wording is the original the project
+was agreed on.
 
 ## 1. Gentle, never in the way (轻提醒，不喧宾夺主)
 
 Like the stand reminder on a watch: a small nudge at a sensible frequency that
-can be ignored without consequence. No scores, goals or streaks. The tool
-observes and mentions; the user decides.
+can be ignored. No scores, goals or streaks.
 
-## 2. Projects are the main line (项目是主线)
+## 2. You say what you are doing (手动，而不是监视)
 
-The questions that matter are: how long did I work today, which projects did
-the time go to, and how is a given project going. Projects are identified by
-git repository. Tools and window titles are evidence for attribution, not
-something to display.
+Nothing watches windows, apps or input. The user picks an activity, rests and
+stops by hand. The only automatic step: a timer left running across a long
+sleep is stopped at the moment the machine went to sleep.
 
-## 3. Data follows the project, not the device (数据跟着项目走，不跟着设备走)
+## 3. Data follows you, not the device (数据跟着人走，不跟着设备走)
 
-Working on the work laptop by day and the personal laptop in the evening
-counts towards the same project. Cross-device is a basic property of the data
-format from day one, even before sync exists.
+Records live in the user's Obsidian vault, which the user already syncs
+between machines. Each machine writes only its own files.
 
 ## 4. Compounding (复利)
 
-Recording starts on the first day and is never thrown away. Each later feature
-reads the whole history, so the tool becomes more useful the longer it runs.
-This is why the data format is fixed early and changed rarely.
+Records are kept from the first day and never thrown away, so later views and
+summaries can use the whole history.
 
 ## What follows from them
 
-- Show little. One number or one sentence before any chart.
-- Measured values (time) are shown as facts. Anything inferred (what was done, progress, skills) is marked as inferred.
-- Every stage must leave something usable on the user's machine.
+- Show little: dots in the top bar, no numbers unless asked.
+- Measured time is shown as fact; anything inferred later is marked as inferred.
+- Every version must leave something usable on the user's machine.

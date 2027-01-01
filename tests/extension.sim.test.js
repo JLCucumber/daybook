@@ -1,18 +1,18 @@
-// Runs the real extension.js against stand-ins for the GNOME APIs
-// (tests/sim). It checks the extension's own logic end to end: recording,
-// files on disk, top-bar text, menu rows, lock and crash recovery. It cannot
-// show that the real GNOME APIs behave as assumed; that needs a real session.
+// Drives the real extension.js against stand-ins for the GNOME APIs
+// (tests/sim). Checks the extension's own logic end to end: buttons, files
+// in the vault, the day note, the dots, the mood card, lock and restart.
+// It cannot show that the real GNOME APIs behave as assumed.
 import {test, before} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {execSync} from 'node:child_process';
 import {register} from 'node:module';
 import {fileURLToPath} from 'node:url';
 
+process.env.TZ = 'Europe/London';
 register('./sim/hooks.js', import.meta.url);
-const {sim} = await import('./sim/mocks.js');
+const {sim} = await import('./sim/gnome.js');
 const {default: DaybookExtension} = await import('../extension/extension.js');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -20,114 +20,239 @@ const UUID = 'daybook@jlcucumber';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'daybook-sim-'));
 sim.home = path.join(tmp, 'home');
 sim.dataDir = path.join(tmp, 'data');
+sim.configDir = path.join(tmp, 'config');
+const VAULT = path.join(sim.home, 'Notes', 'vault');
 
-// Local noon on a fixed day, so the test never straddles midnight.
-const noon = new Date(2026, 10, 14, 12, 0, 0).getTime();
-let clock = noon;
+let clock = new Date(2026, 10, 18, 9, 0).getTime();
 Date.now = () => clock;
-
-const ext = new DaybookExtension({uuid: UUID, path: path.join(here, '..', 'extension')});
-const label = () => sim.panel[UUID].children[0].text;
-const menu = () => {
-    assert.equal(sim.panel[UUID].menu.open(), true, 'the menu opens when clicked');
-    return sim.panel[UUID].menu.rows();
-};
-const lines = file => fs.readFileSync(file, 'utf8').trim().split('\n').map(l => JSON.parse(l));
-const spanFile = () => {
-    const id = fs.readFileSync(path.join(sim.dataDir, 'daybook', 'device-id'), 'utf8').trim();
-    return path.join(sim.dataDir, 'daybook', 'devices', id, 'spans', `${new Date(noon).toISOString().slice(0, 7)}.jsonl`);
-};
-/** Advance time by `seconds`, ticking every 5 s with the given window and idle. */
-function work(seconds, window, idleMs = 0) {
-    sim.window = window;
-    for (let t = 0; t < seconds; t += 5) {
-        clock += 5000;
-        sim.idle = typeof idleMs === 'function' ? idleMs() : idleMs;
-        sim.fire(5);
+const tick = ms => { clock += ms; };
+const advance = minutes => {
+    for (let s = 0; s < minutes * 60; s += 15) {
+        clock += 15000;
+        sim.fire(15);
     }
-}
-const term = dir => ({title: `u@sim-host: ${dir}`, wmClass: 'Gnome-terminal'});
-const code = folder => ({title: `● main.py - ${folder} - Visual Studio Code`, wmClass: 'Code'});
-const firefox = {title: 'arXiv.org — Mozilla Firefox', wmClass: 'firefox'};
+};
+
+const make = () => new DaybookExtension({uuid: UUID, path: path.join(here, '..', 'extension')});
+let ext;
+const indicator = () => sim.panel[UUID];
+const openMenu = () => {
+    assert.equal(indicator().menu.open(), true, 'the menu opens');
+    return indicator().menu;
+};
+const button = label => openMenu().find(a => a.click && (a.label === label || a.texts().includes(label)));
+const note = day => fs.readFileSync(path.join(VAULT, 'daybook', `${day}.md`), 'utf8');
+const deviceId = () => fs.readFileSync(path.join(sim.dataDir, 'daybook', 'device-id'), 'utf8').trim();
+const records = () => fs.readFileSync(path.join(VAULT, 'daybook', '_data', deviceId(), '2026-11.jsonl'), 'utf8')
+    .trim().split('\n').map(l => JSON.parse(l));
+const dotCodes = () => {
+    const v = indicator()._view;
+    const code = row => row.map(d => (d.kind === 'work' ? 'W' : 'R') + d.quarters).join(' ');
+    return `${code(v.dots.am)} / ${code(v.dots.pm)}${v.dimmed ? ' (dim)' : ''}${v.hint ? ' (hint)' : ''}`;
+};
 
 before(() => {
-    const sh = cmd => execSync(cmd, {cwd: sim.home, stdio: 'ignore', shell: '/bin/bash'});
-    fs.mkdirSync(sim.home, {recursive: true});
-    sh('mkdir -p Projects/daybook code/nav .cache/hidden/x node_modules/pkg');
-    sh('git init -q Projects/daybook && git -C Projects/daybook remote add origin git@github.com:JLCucumber/daybook.git');
-    sh('git init -q code/nav');
-    sh('git init -q .cache/hidden/x && git init -q node_modules/pkg');
+    fs.mkdirSync(VAULT, {recursive: true});
+    fs.mkdirSync(path.join(sim.configDir, 'obsidian'), {recursive: true});
+    fs.writeFileSync(path.join(sim.configDir, 'obsidian', 'obsidian.json'),
+        JSON.stringify({vaults: {a: {path: VAULT, ts: 1, open: true}}}));
 });
 
-test('records spans per project and shows them in the top bar and menu', () => {
-    sim.window = term('~/Projects/daybook');
+test('starts empty and dimmed; the menu opens and offers the default tags', () => {
+    ext = make();
     ext.enable();
-    assert.equal(ext._repos.length, 2, 'finds the two real repositories and skips hidden and node_modules');
-    assert.equal(label(), '0m · daybook');
-    assert.deepEqual(menu(), ['Today | 0m', '---', 'Nothing recorded yet today']);
-
-    work(600, term('~/Projects/daybook'));           // 10 min, repository with a remote
-    assert.equal(label(), '10m · daybook');
-    work(300, code('nav'));                          // 5 min, repository without a remote
-    work(120, firefox);                              // 2 min, unassigned
-    assert.equal(label(), '17m');
-
-    const rows = menu();
-    assert.equal(rows[0], 'Today | 17m');
-    assert.deepEqual(rows.slice(2), ['daybook | 10m', 'nav | 5m', 'Unassigned | 1m']);
-
-    const recs = lines(spanFile());
-    assert.equal(recs.length, 2, 'two closed spans; the third is still open');
-    assert.equal(recs[0].project, 'github.com/jlcucumber/daybook');
-    assert.match(recs[1].project, /^local:[0-9a-f]{8}:nav$/);
-    assert.deepEqual(Object.keys(recs[0]), ['v', 'start', 'end', 'tz', 'project', 'device']);
-    assert.equal(recs[0].tz, 'Europe/London');
-    // 10 minutes, plus the 5 s tick in which the switch was noticed
-    assert.equal((Date.parse(recs[0].end) - Date.parse(recs[0].start)) / 1000, 605);
+    assert.equal(dotCodes(), ' /  (dim)');
+    const texts = openMenu().texts();
+    for (const t of ['未计时', '写代码', '读论文', '写作', '实验', '开会', '杂务', '+', '休息', '停止', '今天感觉如何？', '打开今天的笔记'])
+        assert.ok(texts.includes(t), `menu shows ${t}`);
+    // Every chip sits in a row inside the menu (the bug: tags were missing).
+    const rows = indicator().menu.find(a => a.classes.has('daybook-chips')).children;
+    assert.deepEqual(rows.map(r => r.children.map(c => c.label)), [['写代码', '读论文', '写作', '实验'], ['开会', '杂务', '+']]);
+    const item = indicator().menu.items[0];
+    assert.equal(item.classes.has('popup-inactive-menu-item'), false, 'not greyed out');
 });
 
-test('idle time is not counted, and the top bar drops the project name', () => {
-    let idle = 0;
-    work(600, firefox, () => (idle += 5000));        // no input for 10 minutes
-    assert.equal(label(), '17m');
-    const recs = lines(spanFile());
-    assert.equal(recs.at(-1).project, null);
+test('clicking a tag starts work; switching and resting write segments to the vault', () => {
+    button('写代码').click();
+    assert.equal(indicator().menu.isOpen, false, 'menu closes after choosing');
+    advance(75);
+    assert.equal(dotCodes(), 'W4 W4 W2 / ');
+    assert.ok(openMenu().texts().includes('这一段 1 小时 15 分'));
+
+    button('读论文').click();
+    advance(30);
+    button('休息').click();
+    advance(15);
+    assert.equal(dotCodes(), 'W4 W4 W4 W2 R2 / ');
+    assert.ok(openMenu().texts().includes('继续工作'));
+
+    const recs = records();
+    assert.deepEqual(recs.map(r => [r.kind, r.activity]), [['work', '写代码'], ['work', '读论文']]);
+    assert.equal(recs[0].day, '2026-11-18');
+    assert.match(note('2026-11-18'), /\| 写代码 \| 1 小时 15 分 \|/);
+    assert.ok(fs.existsSync(path.join(VAULT, 'daybook', '_data', deviceId(), 'device.json')));
 });
 
-test('locking the screen (disable) saves the open span and clears state', () => {
-    work(300, term('~/Projects/daybook/docs'));
+test('while working, the dot being filled breathes; resting stops it', () => {
+    button('继续工作').click();
+    const frames = [];
+    for (let i = 0; i < 20; i++) {
+        sim.runMs(100, tick);
+        frames.push(indicator()._view.pulse?.alpha);
+    }
+    assert.ok(frames.every(a => typeof a === 'number'));
+    assert.ok(Math.max(...frames) - Math.min(...frames) > 0.3, 'brightness goes up and down');
+    assert.equal(indicator()._view.pulse.row, 0, 'morning row');
+    button('休息').click();
+    assert.equal(indicator()._view.pulse, null);
+    assert.ok(![...sim.timers.values()].some(x => x.ms === 100), 'no animation timer while resting');
+    sim.animations = false;
+    button('继续工作').click();
+    assert.ok(![...sim.timers.values()].some(x => x.ms === 100), 'no breathing when animations are off');
+    sim.animations = true;
+    button('休息').click();
+    clock -= 2000;                                    // keep the timeline of the next test as it was
+});
+
+test('continue after rest resumes the last activity; crossing noon fills the afternoon row', () => {
+    button('继续工作').click();
+    advance(90);                                     // 11:00 -> 12:30
+    assert.equal(dotCodes(), 'W4 W4 W4 W2 R2 W4 W4 / W4');
+    assert.equal(ext._session.activity, '读论文');
+});
+
+test('a rest reminder after 50 minutes of work, with rest and snooze actions', () => {
+    const n = sim.notifications.at(-1);
+    assert.ok(n, 'a reminder was shown');
+    assert.equal(n.title, '该休息一下了');
+    assert.deepEqual(n.actions.map(a => a.label), ['开始休息', '10 分钟后再提醒']);
+    n.actions[1].run();
+    const before = sim.notifications.length;
+    advance(9);
+    assert.equal(sim.notifications.length, before);
+    advance(2);
+    assert.equal(sim.notifications.length, before + 1);
+    sim.notifications.at(-1).actions[0].run();
+    assert.equal(ext._session.mode, 'rest');
+});
+
+test('stop dims the dots and the note has the day', () => {
+    button('停止').click();
+    assert.match(dotCodes(), /\(dim\)$/);
+    assert.ok(openMenu().texts().some(t => t.startsWith('今天工作 ')));
+    const md = note('2026-11-18');
+    assert.match(md, /^---\ndate: 2026-11-18\n/);
+    assert.match(md, /\| 休息 \|  \|/);
+});
+
+test('add a tag with +, remove one with a right click; tags are stored in the vault', () => {
+    button('+').click();
+    sim.flushIdle();
+    const menu = indicator().menu;
+    const entry = menu.find(a => a.clutter_text);
+    assert.equal(entry.visible, true);
+    assert.equal(entry.focused, true, 'the new-tag field gets the keyboard');
+    entry.text = '  写综述 ';
+    entry.clutter_text.activate();
+    sim.flushIdle();
+    assert.ok(openMenu().texts().includes('写综述'));
+    button('杂务').click(3);
+    sim.flushIdle();
+    const texts = openMenu().texts();
+    assert.ok(!texts.includes('杂务'));
+    const stored = JSON.parse(fs.readFileSync(path.join(VAULT, 'daybook', '_data', 'tags.json'), 'utf8'));
+    assert.deepEqual(stored, ['写代码', '读论文', '写作', '实验', '开会', '写综述']);
+    assert.equal(ext._session.mode, 'off', 'right click does not start the timer');
+});
+
+test('after 20:00 without a mood, a ring appears; the mood card saves three steps', () => {
+    clock = new Date(2026, 10, 18, 20, 30).getTime();
+    sim.fire(15);
+    assert.match(dotCodes(), /\(hint\)$/);
+
+    button('今天感觉如何？').click();
+    const dialog = sim.dialogs.at(-1);
+    assert.equal(dialog.isOpen, true);
+    const slider = dialog.contentLayout.find(a => typeof a.setValue === 'function');
+    const shape = dialog.contentLayout.find(a => a.eased?.some(e => e.repeatCount === -1));
+    assert.ok(shape, 'the big shape breathes');
+    slider.drag([0.3, 0.55, 0.78]);                  // shape follows the slider continuously
+    assert.ok(Math.abs(dialog._shapeValue - (1 + 0.78 * 6)) < 1e-9);
+    assert.equal(dialog._valence, 6);
+    assert.ok(dialog.contentLayout.texts().includes('愉快'));
+    sim.runMs(600, tick);                            // then settles on the nearest step
+    assert.equal(dialog._shapeValue, 6);
+    assert.ok(Math.abs(slider.value - 5 / 6) < 1e-9);
+    dialog.press('下一步');
+    sim.flushIdle();
+    assert.ok(dialog.contentLayout.texts().includes('什么词最能描述这种感受？'));
+    const slide = dialog._page.eased.at(-1);
+    assert.deepEqual([slide.opacity, slide.translation_x], [255, 0], 'the step slides and fades in');
+    const wordRows = dialog.contentLayout.find(a => a.classes.has('daybook-chips')).children;
+    assert.equal(wordRows.flatMap(r => r.children).length, 12, 'all twelve words are in rows');
+    dialog.contentLayout.find(a => a.label === '专注').click();
+    dialog.contentLayout.find(a => a.label === '满足').click();
+    dialog.contentLayout.find(a => a.label === '满足').click();
+    dialog.press('下一步');
+    sim.flushIdle();
+    dialog.contentLayout.find(a => a.label === '睡眠').click();
+    dialog.press('保存');
+    assert.equal(dialog.isOpen, false);
+
+    const mood = records().at(-1);
+    assert.equal(mood.type, 'mood');
+    assert.equal(mood.valence, 6);
+    assert.deepEqual(mood.words, ['专注']);
+    assert.deepEqual(mood.factors, ['睡眠']);
+    assert.doesNotMatch(dotCodes(), /\(hint\)/);
+    assert.ok(openMenu().texts().includes('愉快'));
+    assert.match(note('2026-11-18'), /mood: 6\nmood_label: 愉快\n/);
+    assert.match(note('2026-11-18'), /愉快 · 专注 · 主要因为睡眠/);
+});
+
+test('open today\'s note launches Obsidian on the right file', () => {
+    button('打开今天的笔记').click();
+    assert.equal(sim.launched.at(-1), `obsidian://open?path=${encodeURIComponent(path.join(VAULT, 'daybook', '2026-11-18.md'))}`);
+});
+
+test('the timer keeps running across a screen lock, and survives a restart', () => {
+    button('写作').click();
+    advance(20);
     ext.disable();
-    assert.equal(sim.timers.size, 0, 'no timers left running');
-    assert.equal(fs.existsSync(path.join(sim.dataDir, 'daybook', 'state.json')), false);
-    const recs = lines(spanFile());
-    assert.equal(recs.at(-1).project, 'github.com/jlcucumber/daybook');
-});
-
-test('time away while locked is not counted, and totals survive a restart', () => {
-    clock += 3600000;                                // an hour locked
-    sim.window = null;
+    assert.equal(sim.timers.size, 0);
+    clock += 10 * 60000;                             // locked for ten minutes
+    ext = make();
     ext.enable();
-    assert.equal(label(), '21m');
-    assert.deepEqual(menu().slice(2), ['daybook | 15m', 'nav | 5m', 'Unassigned | 1m']);
+    assert.equal(ext._session.mode, 'work');
+    assert.equal(ext._session.activity, '写作');
+    advance(5);
+    assert.ok(openMenu().texts().includes('这一段 35 分'));
 });
 
-test('after a crash the open span is recovered from state.json', () => {
-    work(120, code('nav'));                          // state.json is written once a minute
-    const before = lines(spanFile()).length;
-    // crash: the process dies without disable()
-    for (const id of [...sim.timers.keys()]) sim.timers.delete(id);
-    clock += 600000;
-    const fresh = new DaybookExtension({uuid: UUID, path: path.join(here, '..', 'extension')});
-    fresh.enable();
-    const recs = lines(spanFile());
-    assert.equal(recs.length, before + 1);
-    assert.match(recs.at(-1).project, /:nav$/);
-    assert.ok((Date.parse(recs.at(-1).end) - Date.parse(recs.at(-1).start)) / 1000 >= 60);
-    fresh.disable();
+test('work past midnight is split between the two days', () => {
+    clock = new Date(2026, 10, 18, 23, 40).getTime();
+    sim.fire(15);
+    button('写作').click();                          // already running: no-op
+    advance(30);                                     // to 00:10
+    assert.equal(ext._today.day, '2026-11-19');
+    button('停止').click();
+    const recs = records().filter(r => r.activity === '写作');
+    const last = recs.slice(-2);
+    assert.deepEqual(last.map(r => r.day), ['2026-11-18', '2026-11-19']);
+    assert.match(note('2026-11-19'), /\| 00:00 \| 00:10 \| 工作 \| 写作 \| 10 分 \|/);
 });
 
-test('raw window titles are kept locally, outside the synced folder', () => {
-    const raw = lines(path.join(sim.dataDir, 'daybook', 'raw', `${new Date(noon).toISOString().slice(0, 7)}.jsonl`));
-    assert.ok(raw.some(r => r.app === 'firefox' && r.title.includes('arXiv')));
-    assert.deepEqual(Object.keys(raw[0]), ['v', 'start', 'end', 'app', 'title']);
+test('a timer left running overnight is stopped at the moment the machine went to sleep', () => {
+    clock = new Date(2026, 10, 19, 9, 0).getTime();
+    button('实验').click();
+    advance(30);
+    ext.disable();
+    clock += 10 * 3600000;                            // closed the lid for the night
+    ext = make();
+    ext.enable();
+    assert.equal(ext._session.mode, 'off');
+    const last = records().at(-1);
+    assert.equal(last.activity, '实验');
+    assert.equal((Date.parse(last.end) - Date.parse(last.start)) / 60000, 30);
+    ext.disable();
 });

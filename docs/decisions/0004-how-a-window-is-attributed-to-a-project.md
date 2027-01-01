@@ -1,6 +1,6 @@
 # 0004 · How a window is attributed to a project (stage 1 rules)
 
-Date: 2026-11-15 · Status: accepted, expected to be refined
+Date: 2026-11-15 · Status: superseded by 0005
 
 ## Decision
 

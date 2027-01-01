@@ -14,7 +14,9 @@ export const sim = {
     nextTimer: 1,
     window: null,          // {title, wmClass} or null
     idle: 0,               // ms
+    configDir: path.join(os.tmpdir(), 'daybook-sim-config'),
     panel: {},
+    notifications: [],     // {title, body, actions: [{label, run}], plain}
     /** Run every timer whose interval divides the elapsed seconds. */
     fire(intervalSeconds) {
         for (const t of [...this.timers.values()]) {
@@ -28,6 +30,7 @@ export const GLib = {
     PRIORITY_DEFAULT: 0,
     SOURCE_CONTINUE: true,
     get_user_data_dir: () => sim.dataDir,
+    get_user_config_dir: () => sim.configDir,
     get_home_dir: () => sim.home,
     get_host_name: () => 'sim-host',
     build_filenamev: parts => path.join(...parts),
@@ -105,12 +108,38 @@ export class Button {
 }
 
 export class PopupMenuItem {
-    constructor(text, params) { this.text = text; this.params = params; this.children = []; }
+    constructor(text, params) {
+        this.text = text;
+        this.params = params;
+        this.children = [];
+        this.label = {};
+        this.styleClasses = new Set(params?.reactive === false ? ['popup-inactive-menu-item'] : []);
+    }
     add_child(c) { this.children.push(c); }
+    remove_style_class_name(name) { this.styleClasses.delete(name); }
 }
 export class PopupSeparatorMenuItem { constructor() { this.separator = true; } }
 
 export const panel = {addToStatusArea(uuid, indicator) { sim.panel[uuid] = indicator; }};
+
+// Notifications, in the shape of the GNOME 46 API.
+export class Source {
+    constructor(props) {
+        if (sim.richNotificationsBroken)
+            throw new Error('simulated: this GNOME version has a different notification API');
+        Object.assign(this, props);
+        this.handlers = [];
+    }
+    connect(_signal, fn) { this.handlers.push(fn); return this.handlers.length; }
+    addNotification(n) { sim.notifications.push(n); }
+    destroy() { if (!this.destroyed) { this.destroyed = true; for (const fn of this.handlers) fn(this); } }
+}
+export class Notification {
+    constructor(props) { Object.assign(this, props); this.actions = []; }
+    addAction(label, run) { this.actions.push({label, run}); }
+}
+export const messageTray = {add(source) { source.added = true; }};
+export function notify(title, body) { sim.notifications.push({title, body, actions: [], plain: true}); }
 
 export class Extension {
     constructor(meta) { this.uuid = meta.uuid; this.path = meta.path; }

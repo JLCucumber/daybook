@@ -1,6 +1,6 @@
 # 0003 · Sync through a private git repository, raw titles stay local
 
-Date: 2026-11-14 · Status: accepted (sync itself is built in stage 2)
+Date: 2026-11-14 · Status: superseded by 0005
 
 ## Decision
 

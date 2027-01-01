@@ -1,6 +1,6 @@
 # 0001 · Project identity is the git remote
 
-Date: 2026-11-14 · Status: accepted
+Date: 2026-11-14 · Status: superseded by 0005
 
 ## Decision
 

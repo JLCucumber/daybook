@@ -1,8 +1,10 @@
 {
   "uuid": "daybook@jlcucumber",
   "name": "daybook",
-  "description": "Records active time per git project and shows today's total in the top bar.",
-  "shell-version": ["46"],
+  "description": "A manual work / rest timer in the top bar, with a daily mood check-in. Writes a daily note to your Obsidian vault.",
+  "shell-version": [
+    "46"
+  ],
   "url": "https://github.com/JLCucumber/daybook",
-  "version-name": "0.1.0-alpha.2"
+  "version-name": "0.2.0-alpha.3"
 }

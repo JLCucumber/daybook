@@ -1,40 +1,66 @@
 # daybook
 
-A small personal assistant that records how long you work and which projects
-the time goes to, and reminds you to rest. It lives in the GNOME top bar and
-stays out of the way.
+A small work / rest timer that lives in the GNOME top bar. You tell it what
+you are doing; it never watches your windows or input. Once a day it asks how
+you feel, and it keeps a daily note in your Obsidian vault.
 
-Status: **stage 1 in progress** (first alpha of the top-bar tool). See
-[docs/roadmap.md](docs/roadmap.md).
+Status: **v0.2 alpha**, manual timer. See [docs/roadmap.md](docs/roadmap.md).
 
-## Principles
+## How it looks
 
-1. **Gentle, never in the way.** Small reminders at a sensible frequency, easy to ignore.
-2. **Projects are the main line.** Time is attributed to git repositories.
-3. **Data follows the project, not the device.** Work on any machine counts towards the same project.
-4. **Compounding.** Recording starts on day one; every later feature can use the full history.
+- **Top bar:** two rows of dots, morning above and afternoon below. One dot is
+  30 minutes; a dot still filling is drawn in quarters. Amber is work, sage
+  green is rest. When the timer is stopped the dots dim. After 20:00, a small
+  ring appears beside them if today's mood is not recorded yet.
+- **Menu:** click a tag to start or switch; `+` adds a tag; right-click a tag
+  to remove it. "休息" rests, "继续工作" resumes, "停止" stops.
+  "今天感觉如何？" opens the mood card; "打开今天的笔记" opens today's note in Obsidian.
+- **Mood card:** three steps, as in Apple's State of Mind: how pleasant
+  (slider), words for the feeling, what affected it.
+- **Rest reminder:** after 50 minutes of work without a rest, a notification
+  with "开始休息" and "10 分钟后再提醒".
 
-More in [docs/principles.md](docs/principles.md).
+## Where things are written
 
-## Layout
+```
+<vault>/daybook/2026-11-18.md                one note per day (generated)
+<vault>/daybook/_data/<device>/2026-11.jsonl  records, one file per device and month
+<vault>/daybook/_data/tags.json               your tags
+```
 
-| Path | What it holds |
-|---|---|
-| `extension/` | GNOME Shell extension: top-bar indicator and window recorder |
-| `core/` | Project detection, totals and (from stage 2) sync |
-| `scripts/` | `install.sh` and `uninstall.sh` |
-| `tests/` | Tests |
-| `docs/` | Principles, roadmap, data format, decision records |
+The vault is the one Obsidian has open (or used last). Syncing the vault
+syncs daybook between machines; each machine writes only its own `_data`
+folder, so there are no conflicts. Do not edit the day notes by hand: they are
+rewritten from the records.
 
 ## Install and uninstall
 
 ```
-bash scripts/install.sh      # then restart the Shell and enable, as it prints
-bash scripts/uninstall.sh    # removes the tool, keeps your recorded data
+bash scripts/install.sh      # then restart the Shell, as it prints
+bash scripts/uninstall.sh    # removes the tool, keeps your records
 ```
 
-Recorded data lives in `~/.local/share/daybook`. To see what the extension
-logs: `journalctl -f -o cat /usr/bin/gnome-shell | grep daybook`.
+To see what the extension logs: `journalctl -b -o cat /usr/bin/gnome-shell | grep -i daybook`.
+
+## Settings
+
+Optional: `~/.config/daybook/config.json` (restart the Shell after changing it).
+The values shown are the defaults.
+
+```json
+{
+  "vault": "~/path/to/vault",
+  "remindAfterMinutes": 50,
+  "snoozeMinutes": 10,
+  "repeatMinutes": 30,
+  "autoCloseAfterHours": 8
+}
+```
+
+`vault` is only needed if the wrong vault is picked. `remindAfterMinutes: 0`
+turns the rest reminder off. `autoCloseAfterHours`: if the timer was left
+running while the machine was off or asleep this long, it is stopped at the
+moment the machine went to sleep; `0` turns this off.
 
 ## Tests
 
@@ -42,10 +68,9 @@ logs: `journalctl -f -o cat /usr/bin/gnome-shell | grep daybook`.
 npm test
 ```
 
-This runs the pure logic and a simulation of the extension against stand-ins
-for the GNOME APIs. It does not replace checking on a real session.
+This runs the logic and drives `extension.js` against stand-ins for the
+GNOME APIs (`tests/sim/`). It does not replace checking on a real session.
 
 ## Supported systems
 
-- Ubuntu 24.04, GNOME Shell 46, X11 (development machine)
-- Ubuntu 26.04, Wayland (target for stage 2)
+- Ubuntu 24.04, GNOME Shell 46 (development machine)
